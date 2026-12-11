@@ -1,0 +1,167 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # MagicMirror² image
+    # karsten13/magicmirror on
+    # Docker Hub (the Docker
+    # image the MagicMirror
+    # documentation points to),
+    # version-pinned to the
+    # alpine-v2.38.0 tag for
+    # amd64 and arm64 (verified
+    # from the Docker Hub API),
+    # not latest. The image is
+    # bundled unmodified.
+    # MagicMirror² is MIT
+    # licensed (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt), and
+    # the MagicMirror name is a
+    # trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). It is
+    # a modular smart mirror
+    # display platform in one
+    # container (server mode):
+    # clock, calendar, weather,
+    # news and compliments by
+    # default, with no external
+    # database.
+    image: karsten13/magicmirror:alpine-v2.38.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's
+    # config/ subfolder is
+    # mounted at
+    # /opt/magic_mirror/config
+    # and holds config.js
+    # (seeded from the upstream
+    # sample on first start;
+    # edit it to change what is
+    # shown) and custom.css;
+    # modules/ is mounted at
+    # /opt/magic_mirror/modules
+    # and holds any custom
+    # modules you add (the
+    # default modules ship in
+    # the image). Privacy: your
+    # configuration (which may
+    # contain API keys you add),
+    # custom CSS and modules
+    # stay in the app data
+    # folder; anyone who can
+    # read that folder can read
+    # them, so protect and back
+    # it up. Deleting the app
+    # data folder deletes them
+    # (disclosed in all 26
+    # languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/opt/magic_mirror/config
+      - /Volume1/DockerAppData/__APP_ID__/modules:/opt/magic_mirror/modules
+    # The mirror display is at
+    # http://<NAS>:18577/
+    # (8080 inside the
+    # container). There is no
+    # sign-in or password at
+    # all: anyone who can reach
+    # the port can view the
+    # display. The seeded
+    # config.js binds 0.0.0.0
+    # but its ipWhitelist only
+    # allows loopback and
+    # private LAN ranges
+    # (192.168.0.0/16,
+    # 172.16.0.0/12, 10.0.0.0/8);
+    # tighten it in config.js
+    # if needed. The HTTP is
+    # unencrypted, so use it
+    # only on a trusted LAN and
+    # never expose it to the
+    # internet (see the .lang,
+    # disclosed in all 26
+    # languages).
+    ports:
+      - "18577:8080"
+    # No secret is written in
+    # this file. Third-party API
+    # disclosure: the default
+    # modules fetch data from
+    # the internet - the
+    # calendar module downloads
+    # the configured calendar
+    # feeds (by default a US
+    # holidays feed from
+    # ics.calendarlabs.com), the
+    # weather module queries the
+    # Open-Meteo weather API
+    # (api.open-meteo.com) with
+    # the configured
+    # coordinates, the newsfeed
+    # module downloads the
+    # configured RSS feeds (by
+    # default the New York
+    # Times feed from
+    # rss.nytimes.com), and the
+    # update notification module
+    # checks the git remotes of
+    # installed modules for
+    # updates; modules you add
+    # may contact other
+    # services (disclosed in
+    # the .lang in all 26
+    # languages).
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - HOME=/home/node
+    # The image runs as the
+    # node user (1000), which
+    # cannot write a freshly
+    # created, root-owned app
+    # data folder, so this
+    # entrypoint wrapper hands
+    # the config and modules
+    # folders to user 1000 and
+    # drops to that user with
+    # setpriv before exec'ing
+    # the image's own
+    # entrypoint (tini +
+    # entrypoint.sh, server
+    # mode).
+    entrypoint: ["sh", "-c", "mkdir -p /opt/magic_mirror/config /opt/magic_mirror/modules; chown -R 1000:1000 /opt/magic_mirror/config /opt/magic_mirror/modules; exec setpriv --reuid=1000 --regid=1000 --clear-groups /sbin/tini -- ./entrypoint.sh"]
+    user: "0:0"
+    # user: "0:0" is DELIBERATE
+    # for the entrypoint wrapper
+    # only: it must hand the
+    # config and modules
+    # folders in the app data
+    # folder to the image's
+    # node user (1000), then
+    # drops privileges with
+    # setpriv to that
+    # unprivileged user for
+    # MagicMirror² itself. This
+    # root exemption is
+    # disclosed in the .lang in
+    # all 26 languages.
+    # Healthcheck: the display
+    # page must answer on
+    # loopback (127.0.0.1 is in
+    # the seeded ipWhitelist).
+    # wget ships in the image
+    # (verified live). Proxy
+    # variables are unset first
+    # so the probe always goes
+    # directly to loopback.
+    healthcheck:
+      test: ["CMD-SHELL", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; wget -q -O /dev/null --timeout=5 http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+x-app-meta:
+  web:
+    port: 18577
+    protocol: http
