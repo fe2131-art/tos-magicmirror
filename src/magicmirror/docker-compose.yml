@@ -115,36 +115,23 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - HOME=/home/node
-    # The image runs as the
-    # node user (1000), which
-    # cannot write a freshly
-    # created, root-owned app
-    # data folder, so this
-    # entrypoint wrapper hands
-    # the config and modules
-    # folders to user 1000 and
-    # drops to that user with
-    # setpriv before exec'ing
-    # the image's own
+    # The server runs as the
+    # image's node user (1000):
+    # the installer gives the
+    # app data folder to that
+    # user, so the wrapper only
+    # creates the folders and
+    # exec's the image's own
     # entrypoint (tini +
     # entrypoint.sh, server
-    # mode).
-    entrypoint: ["sh", "-c", "mkdir -p /opt/magic_mirror/config /opt/magic_mirror/modules; chown -R 1000:1000 /opt/magic_mirror/config /opt/magic_mirror/modules; exec setpriv --reuid=1000 --regid=1000 --clear-groups /sbin/tini -- ./entrypoint.sh"]
-    user: "0:0"
-    # user: "0:0" is DELIBERATE
-    # for the entrypoint wrapper
-    # only: it must hand the
-    # config and modules
-    # folders in the app data
-    # folder to the image's
-    # node user (1000), then
-    # drops privileges with
-    # setpriv to that
-    # unprivileged user for
-    # MagicMirror² itself. This
-    # root exemption is
-    # disclosed in the .lang in
-    # all 26 languages.
+    # mode) directly as user
+    # 1000, never as root (V1
+    # rectification).
+    entrypoint: ["sh", "-c", "mkdir -p /opt/magic_mirror/config /opt/magic_mirror/modules; exec /sbin/tini -- ./entrypoint.sh"]
+    # Non-root: the app runs as
+    # user 1000:1000 (the
+    # image's node user).
+    user: "1000:1000"
     # Healthcheck: the display
     # page must answer on
     # loopback (127.0.0.1 is in
